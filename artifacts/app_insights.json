@@ -1,0 +1,1053 @@
+{
+  "metrics": {
+    "roc_auc": 0.7762,
+    "avg_precision": 0.7044,
+    "f1": 0.6501,
+    "test_rows": 603826
+  },
+  "weekday_hour": [
+    {
+      "day_of_week": 0,
+      "hour_of_day": 0,
+      "calls": 16135
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 1,
+      "calls": 14140
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 2,
+      "calls": 12175
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 3,
+      "calls": 10727
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 4,
+      "calls": 9907
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 5,
+      "calls": 9945
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 6,
+      "calls": 11620
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 7,
+      "calls": 14944
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 8,
+      "calls": 19317
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 9,
+      "calls": 23792
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 10,
+      "calls": 25261
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 11,
+      "calls": 26104
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 12,
+      "calls": 26312
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 13,
+      "calls": 26168
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 14,
+      "calls": 26403
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 15,
+      "calls": 26367
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 16,
+      "calls": 25770
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 17,
+      "calls": 25261
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 18,
+      "calls": 24607
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 19,
+      "calls": 23666
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 20,
+      "calls": 22461
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 21,
+      "calls": 21065
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 22,
+      "calls": 19326
+    },
+    {
+      "day_of_week": 0,
+      "hour_of_day": 23,
+      "calls": 16707
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 0,
+      "calls": 15668
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 1,
+      "calls": 13069
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 2,
+      "calls": 11143
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 3,
+      "calls": 9791
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 4,
+      "calls": 9140
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 5,
+      "calls": 9069
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 6,
+      "calls": 11080
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 7,
+      "calls": 14293
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 8,
+      "calls": 18867
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 9,
+      "calls": 23156
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 10,
+      "calls": 24787
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 11,
+      "calls": 25667
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 12,
+      "calls": 25907
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 13,
+      "calls": 26175
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 14,
+      "calls": 25820
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 15,
+      "calls": 26430
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 16,
+      "calls": 25788
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 17,
+      "calls": 25241
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 18,
+      "calls": 24393
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 19,
+      "calls": 23636
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 20,
+      "calls": 22550
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 21,
+      "calls": 21261
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 22,
+      "calls": 19483
+    },
+    {
+      "day_of_week": 1,
+      "hour_of_day": 23,
+      "calls": 17111
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 0,
+      "calls": 15680
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 1,
+      "calls": 13045
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 2,
+      "calls": 11263
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 3,
+      "calls": 9880
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 4,
+      "calls": 9120
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 5,
+      "calls": 9294
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 6,
+      "calls": 10957
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 7,
+      "calls": 14325
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 8,
+      "calls": 18949
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 9,
+      "calls": 23191
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 10,
+      "calls": 25010
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 11,
+      "calls": 25292
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 12,
+      "calls": 26166
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 13,
+      "calls": 26158
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 14,
+      "calls": 26325
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 15,
+      "calls": 26260
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 16,
+      "calls": 25673
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 17,
+      "calls": 24944
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 18,
+      "calls": 24319
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 19,
+      "calls": 23377
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 20,
+      "calls": 22682
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 21,
+      "calls": 21265
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 22,
+      "calls": 19464
+    },
+    {
+      "day_of_week": 2,
+      "hour_of_day": 23,
+      "calls": 17136
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 0,
+      "calls": 15913
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 1,
+      "calls": 12935
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 2,
+      "calls": 11163
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 3,
+      "calls": 10006
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 4,
+      "calls": 9087
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 5,
+      "calls": 9013
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 6,
+      "calls": 10635
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 7,
+      "calls": 14089
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 8,
+      "calls": 18393
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 9,
+      "calls": 22769
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 10,
+      "calls": 24323
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 11,
+      "calls": 24847
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 12,
+      "calls": 25552
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 13,
+      "calls": 25639
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 14,
+      "calls": 25730
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 15,
+      "calls": 25600
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 16,
+      "calls": 25390
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 17,
+      "calls": 24319
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 18,
+      "calls": 23811
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 19,
+      "calls": 23304
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 20,
+      "calls": 22533
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 21,
+      "calls": 21414
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 22,
+      "calls": 19854
+    },
+    {
+      "day_of_week": 3,
+      "hour_of_day": 23,
+      "calls": 17187
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 0,
+      "calls": 16105
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 1,
+      "calls": 13988
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 2,
+      "calls": 11975
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 3,
+      "calls": 10518
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 4,
+      "calls": 9595
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 5,
+      "calls": 9310
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 6,
+      "calls": 10906
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 7,
+      "calls": 13825
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 8,
+      "calls": 18103
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 9,
+      "calls": 22102
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 10,
+      "calls": 24084
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 11,
+      "calls": 24880
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 12,
+      "calls": 25660
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 13,
+      "calls": 25531
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 14,
+      "calls": 25979
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 15,
+      "calls": 25958
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 16,
+      "calls": 25670
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 17,
+      "calls": 25060
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 18,
+      "calls": 24449
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 19,
+      "calls": 24038
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 20,
+      "calls": 23365
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 21,
+      "calls": 22892
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 22,
+      "calls": 21632
+    },
+    {
+      "day_of_week": 4,
+      "hour_of_day": 23,
+      "calls": 19721
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 0,
+      "calls": 18745
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 1,
+      "calls": 16727
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 2,
+      "calls": 15018
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 3,
+      "calls": 13186
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 4,
+      "calls": 12304
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 5,
+      "calls": 10928
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 6,
+      "calls": 10979
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 7,
+      "calls": 12137
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 8,
+      "calls": 14834
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 9,
+      "calls": 17552
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 10,
+      "calls": 19771
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 11,
+      "calls": 20849
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 12,
+      "calls": 21762
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 13,
+      "calls": 22328
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 14,
+      "calls": 22658
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 15,
+      "calls": 22105
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 16,
+      "calls": 22380
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 17,
+      "calls": 22895
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 18,
+      "calls": 22865
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 19,
+      "calls": 22793
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 20,
+      "calls": 22690
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 21,
+      "calls": 22372
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 22,
+      "calls": 21532
+    },
+    {
+      "day_of_week": 5,
+      "hour_of_day": 23,
+      "calls": 19336
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 0,
+      "calls": 19212
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 1,
+      "calls": 17699
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 2,
+      "calls": 15249
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 3,
+      "calls": 14065
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 4,
+      "calls": 13054
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 5,
+      "calls": 11202
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 6,
+      "calls": 10971
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 7,
+      "calls": 12050
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 8,
+      "calls": 14733
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 9,
+      "calls": 17020
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 10,
+      "calls": 18787
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 11,
+      "calls": 19776
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 12,
+      "calls": 20497
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 13,
+      "calls": 21238
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 14,
+      "calls": 21512
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 15,
+      "calls": 21516
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 16,
+      "calls": 21726
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 17,
+      "calls": 22057
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 18,
+      "calls": 22390
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 19,
+      "calls": 22406
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 20,
+      "calls": 21962
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 21,
+      "calls": 21372
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 22,
+      "calls": 19844
+    },
+    {
+      "day_of_week": 6,
+      "hour_of_day": 23,
+      "calls": 17304
+    }
+  ],
+  "load_decile": [
+    {
+      "load_decile": 1,
+      "weather_label": "Adverse",
+      "breach_rate": 0.2935855969316198
+    },
+    {
+      "load_decile": 1,
+      "weather_label": "Clear",
+      "breach_rate": 0.2903641425997707
+    },
+    {
+      "load_decile": 2,
+      "weather_label": "Adverse",
+      "breach_rate": 0.3198837082925769
+    },
+    {
+      "load_decile": 2,
+      "weather_label": "Clear",
+      "breach_rate": 0.3222374550331158
+    },
+    {
+      "load_decile": 3,
+      "weather_label": "Adverse",
+      "breach_rate": 0.3340856010706694
+    },
+    {
+      "load_decile": 3,
+      "weather_label": "Clear",
+      "breach_rate": 0.3287639831285531
+    },
+    {
+      "load_decile": 4,
+      "weather_label": "Adverse",
+      "breach_rate": 0.35115818030050083
+    },
+    {
+      "load_decile": 4,
+      "weather_label": "Clear",
+      "breach_rate": 0.351231290616111
+    },
+    {
+      "load_decile": 5,
+      "weather_label": "Adverse",
+      "breach_rate": 0.3850112302049868
+    },
+    {
+      "load_decile": 5,
+      "weather_label": "Clear",
+      "breach_rate": 0.3891926327031534
+    },
+    {
+      "load_decile": 6,
+      "weather_label": "Adverse",
+      "breach_rate": 0.42360693224214707
+    },
+    {
+      "load_decile": 6,
+      "weather_label": "Clear",
+      "breach_rate": 0.4273060305391972
+    },
+    {
+      "load_decile": 7,
+      "weather_label": "Adverse",
+      "breach_rate": 0.46346534321451327
+    },
+    {
+      "load_decile": 7,
+      "weather_label": "Clear",
+      "breach_rate": 0.46923780379178065
+    },
+    {
+      "load_decile": 8,
+      "weather_label": "Adverse",
+      "breach_rate": 0.5120386997471323
+    },
+    {
+      "load_decile": 8,
+      "weather_label": "Clear",
+      "breach_rate": 0.5096784577276527
+    },
+    {
+      "load_decile": 9,
+      "weather_label": "Adverse",
+      "breach_rate": 0.5683726158277425
+    },
+    {
+      "load_decile": 9,
+      "weather_label": "Clear",
+      "breach_rate": 0.5654324833489089
+    },
+    {
+      "load_decile": 10,
+      "weather_label": "Adverse",
+      "breach_rate": 0.6740825778868612
+    },
+    {
+      "load_decile": 10,
+      "weather_label": "Clear",
+      "breach_rate": 0.6645690486150264
+    }
+  ],
+  "delay_by_sev": [
+    {
+      "severity_group": "High (1-3)",
+      "dispatch_sec_clean": 24.0,
+      "travel_sec_clean": 405.0
+    },
+    {
+      "severity_group": "Medium (4-5)",
+      "dispatch_sec_clean": 32.0,
+      "travel_sec_clean": 546.0
+    },
+    {
+      "severity_group": "Low (6+)",
+      "dispatch_sec_clean": 41.0,
+      "travel_sec_clean": 604.0
+    }
+  ],
+  "income_equity": [
+    {
+      "income_quartile": "Q1 (lowest income)",
+      "mean": 0.47181589145793684,
+      "count": 1297930
+    },
+    {
+      "income_quartile": "Q2",
+      "mean": 0.39830143487490693,
+      "count": 719784
+    },
+    {
+      "income_quartile": "Q3",
+      "mean": 0.3917628616217757,
+      "count": 463122
+    },
+    {
+      "income_quartile": "Q4 (highest income)",
+      "mean": 0.39503228911796556,
+      "count": 498620
+    }
+  ],
+  "call_wx": [
+    {
+      "initial_call_type": "CARD",
+      "weather_label": "Adverse",
+      "breach_rate": 0.3576029445594663
+    },
+    {
+      "initial_call_type": "CARD",
+      "weather_label": "Clear",
+      "breach_rate": 0.36329438625688565
+    },
+    {
+      "initial_call_type": "CARDBR",
+      "weather_label": "Adverse",
+      "breach_rate": 0.6834264432029795
+    },
+    {
+      "initial_call_type": "CARDBR",
+      "weather_label": "Clear",
+      "breach_rate": 0.688626599359995
+    },
+    {
+      "initial_call_type": "INJURY",
+      "weather_label": "Adverse",
+      "breach_rate": 0.32374138155327176
+    },
+    {
+      "initial_call_type": "INJURY",
+      "weather_label": "Clear",
+      "breach_rate": 0.3361904850061247
+    },
+    {
+      "initial_call_type": "SICK",
+      "weather_label": "Adverse",
+      "breach_rate": 0.36205766710353865
+    },
+    {
+      "initial_call_type": "SICK",
+      "weather_label": "Clear",
+      "breach_rate": 0.38915863169332765
+    },
+    {
+      "initial_call_type": "UNC",
+      "weather_label": "Adverse",
+      "breach_rate": 0.6345636500591844
+    },
+    {
+      "initial_call_type": "UNC",
+      "weather_label": "Clear",
+      "breach_rate": 0.633822291007579
+    },
+    {
+      "initial_call_type": "UNKNOW",
+      "weather_label": "Adverse",
+      "breach_rate": 0.2914574461323333
+    },
+    {
+      "initial_call_type": "UNKNOW",
+      "weather_label": "Clear",
+      "breach_rate": 0.31074004055434434
+    }
+  ]
+}

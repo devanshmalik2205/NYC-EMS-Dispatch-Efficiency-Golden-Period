@@ -1,0 +1,14 @@
+[
+  "open_inc_borough",
+  "load_borough_hour",
+  "load_city_hour",
+  "sev_initial",
+  "hour_of_day",
+  "day_of_week",
+  "is_weekend",
+  "temperature_c",
+  "wx_adverse",
+  "acs_pop_density_per_sqmi",
+  "acs_pct_no_vehicle",
+  "is_q1_income"
+]

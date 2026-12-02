@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NYC EMS Map</title>
+<style>
+  :root {
+    --bg: #0B1120;
+    --glass: rgba(15, 23, 42, 0.94);
+    --border: rgba(148, 163, 184, 0.24);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --fg: #F8FAFC;
+    --hover: rgba(148, 163, 184, 0.18);
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg);
+    overscroll-behavior: none;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  #map { position: absolute; inset: 0; background: var(--bg); }
+  .maplibregl-canvas { outline: none; }
+
+  .ctl-wrap {
+    position: absolute; z-index: 5;
+    right: calc(28vw + 6px); top: 36vh;
+    display: flex; flex-direction: column; gap: 10px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .ctl {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  .ctl .sep { height: 1px; background: var(--border); }
+  .ctl button {
+    width: 42px; height: 40px; padding: 0; margin: 0; border: 0;
+    background: transparent; color: var(--fg); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font: 700 12px/1 Inter, -apple-system, "Segoe UI", sans-serif;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.18s ease, transform 0.12s ease;
+  }
+  .ctl button:hover { background: var(--hover); }
+  .ctl button:active { transform: scale(0.92); }
+  .ctl button:focus-visible { outline: 2px solid #22C55E; outline-offset: -2px; }
+  .ctl svg {
+    width: 20px; height: 20px; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  #compassIcon { transition: transform 0.12s linear; }
+  #compassIcon path { fill: currentColor; stroke: none; }
+
+  @media (max-width: 1100px) {
+    .ctl-wrap { right: 14px; top: auto; bottom: 22vh; }
+  }
+
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+
+  #err {
+    display: none; position: absolute; z-index: 9; left: 50%; top: 40%;
+    transform: translateX(-50%); max-width: 420px; padding: 12px 16px;
+    background: var(--glass); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 12px; font-size: 13px; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="ctl-wrap" id="ctlWrap">
+  <div class="ctl">
+    <button id="zin" title="Zoom in" aria-label="Zoom in">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button id="zout" title="Zoom out" aria-label="Zoom out">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+    </button>
+  </div>
+  <div class="ctl">
+    <button id="home" title="Recenter on selected borough" aria-label="Recenter">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button id="tilt" title="Toggle 2D / 3D tilt" aria-label="Toggle tilt">3D</button>
+    <div class="sep"></div>
+    <button id="compass" title="Reset north" aria-label="Reset north">
+      <svg id="compassIcon" viewBox="0 0 24 24"><path d="M12 3l4.2 9H7.8z"/><path d="M12 21l-4.2-9h8.4z" opacity="0.4"/></svg>
+    </button>
+  </div>
+</div>
+<div id="err"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ML_VER = '3.6.2', DECK_VER = '8.9.36';
+  var ML_JS   = ['https://unpkg.com/maplibre-gl@' + ML_VER + '/dist/maplibre-gl.js',
+                 'https://cdn.jsdelivr.net/npm/maplibre-gl@' + ML_VER + '/dist/maplibre-gl.js'];
+  var ML_CSS  = ['https://unpkg.com/maplibre-gl@' + ML_VER + '/dist/maplibre-gl.css',
+                 'https://cdn.jsdelivr.net/npm/maplibre-gl@' + ML_VER + '/dist/maplibre-gl.css'];
+  var DECK_JS = ['https://unpkg.com/deck.gl@' + DECK_VER + '/dist.min.js',
+                 'https://cdn.jsdelivr.net/npm/deck.gl@' + DECK_VER + '/dist.min.js'];
+
+  var MIN_ZOOM = 8, MAX_ZOOM = 18.5, TILT_3D = 40;
+  var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var easeInOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+
+  var map = null, overlay = null, libsReady = false, pending = null;
+  var lastNonce = null, lastLayersJson = null, lastStyle = null, lastThemeJson = null;
+  var state = { selected: null, centers: {}, home: null, theme: {} };
+  var zoomTarget = null, storeKey = '', persistTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function send(type, data) {
+    var msg = { isStreamlitMessage: true, type: type };
+    for (var k in (data || {})) { msg[k] = data[k]; }
+    window.parent.postMessage(msg, '*');
+  }
+  function setValue(value) { send('streamlit:setComponentValue', { value: value, dataType: 'json' }); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function showError(msg) {
+    var el = $('err'); el.textContent = msg; el.style.display = 'block';
+  }
+
+  /* ---------- library loading (unpkg first, jsDelivr fallback) ---------- */
+  function loadScript(urls) {
+    return new Promise(function (resolve, reject) {
+      var i = 0;
+      (function next() {
+        if (i >= urls.length) { reject(new Error('Could not load ' + urls[0])); return; }
+        var s = document.createElement('script');
+        s.src = urls[i++]; s.async = false;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { s.remove(); next(); };
+        document.head.appendChild(s);
+      })();
+    });
+  }
+  function loadCss(urls) {
+    var l = document.createElement('link'), i = 0;
+    l.rel = 'stylesheet'; l.href = urls[0];
+    l.onerror = function () { if (++i < urls.length) { l.href = urls[i]; } };
+    document.head.appendChild(l);
+  }
+
+  /* ---------- theme ---------- */
+  function applyTheme(t) {
+    var r = document.documentElement.style;
+    if (t.app_bg) r.setProperty('--bg', t.app_bg);
+    if (t.glass_strong) r.setProperty('--glass', t.glass_strong);
+    if (t.glass_border) r.setProperty('--border', t.glass_border);
+    if (t.glass_shadow) r.setProperty('--shadow', t.glass_shadow);
+    if (t.text_primary) r.setProperty('--fg', t.text_primary);
+    r.setProperty('--hover', t.is_dark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.07)');
+  }
+
+  /* ---------- deck.gl layers ---------- */
+  function buildLayers(specs) {
+    var trans = {
+      getFillColor: { duration: 450, easing: easeOut },
+      getLineColor: { duration: 450, easing: easeOut },
+      getRadius:    { duration: 450, easing: easeOut }
+    };
+    return specs.map(function (s) {
+      var base = Object.assign({
+        id: s.id,
+        data: s.data,
+        pickable: !!s.pickable,
+        autoHighlight: !!s.autoHighlight,
+        highlightColor: s.highlightColor || [255, 255, 255, 50],
+        // Flat, overlapping layers: depth testing only causes z-fighting flicker when tilted.
+        parameters: { depthTest: false },
+        transitions: trans
+      }, s.opts || {});
+      if (s.kind === 'polygon') {
+        return new deck.PolygonLayer(Object.assign({
+          getPolygon: function (d) { return d.polygon; },
+          getFillColor: function (d) { return d.fill_color; },
+          getLineColor: function (d) { return d.line_color; }
+        }, base));
+      }
+      return new deck.ScatterplotLayer(Object.assign({
+        getPosition: function (d) { return [d.lon, d.lat]; },
+        getRadius: function (d) { return d.radius; },
+        getFillColor: function (d) { return d.color; },
+        getLineColor: function (d) { return d.line_color || [255, 255, 255, 180]; }
+      }, base));
+    });
+  }
+
+  function getTooltip(info) {
+    var o = info && info.object;
+    if (!o || !o.name) return null;
+    var t = state.theme || {};
+    return {
+      html: '<b>' + esc(o.name) + '</b><br/>' + esc(o.metric) +
+            '<br/><span style="color:' + (t.tooltip_sub || '#94A3B8') + '">' + esc(o.detail) + '</span>',
+      style: {
+        backgroundColor: t.tooltip_bg || '#0F172A',
+        color: t.tooltip_fg || '#F8FAFC',
+        borderRadius: '10px',
+        border: '1px solid ' + (t.glass_border || 'rgba(148,163,184,0.24)'),
+        padding: '9px 12px',
+        fontSize: '12px',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.28)'
+      }
+    };
+  }
+
+  function onHover(info) {
+    var cv = map && map.getCanvas();
+    if (cv) cv.style.cursor = (info && info.object && info.object.borough_key) ? 'pointer' : '';
+  }
+
+  function onClick(info) {
+    var o = info && info.object;
+    if (!o || !o.borough_key) return;
+    var key = o.borough_key;
+    if (key === state.selected) return;
+    var c = state.centers[key];
+    // Move instantly on the client; Python only needs to know the new selection.
+    if (c) map.easeTo({ center: [c[1], c[0]], duration: 900, easing: easeInOut, essential: true });
+    state.selected = key;
+    setValue({ borough: key, ts: Date.now() });
+  }
+
+  /* ---------- camera ---------- */
+  function runCamera(cam) {
+    var z = cam.zoom != null ? cam.zoom : map.getZoom();
+    map.easeTo({
+      center: [cam.lon, cam.lat],
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)),
+      pitch: cam.pitch != null ? cam.pitch : map.getPitch(),
+      bearing: cam.bearing != null ? cam.bearing : map.getBearing(),
+      duration: cam.duration != null ? cam.duration : 1000,
+      easing: easeInOut,
+      essential: true
+    });
+  }
+
+  function stepZoom(delta) {
+    var base = (zoomTarget !== null && map.isEasing()) ? zoomTarget : map.getZoom();
+    var target = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, base + delta));
+    map.easeTo({ zoom: target, duration: 280, easing: easeOut, essential: true });
+    zoomTarget = target; // set after easeTo: starting a new ease fires moveend for the old one
+  }
+
+  function syncHud() {
+    if (!map) return;
+    $('compassIcon').style.transform = 'rotate(' + (-map.getBearing()) + 'deg)';
+    var label = map.getPitch() > 1 ? '2D' : '3D';
+    if ($('tilt').textContent !== label) $('tilt').textContent = label;
+  }
+
+  function persist() {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(function () {
+      try {
+        var c = map.getCenter();
+        sessionStorage.setItem(storeKey, JSON.stringify({
+          n: lastNonce,
+          v: { lng: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
+        }));
+      } catch (e) { /* storage may be unavailable; ignore */ }
+    }, 150);
+  }
+
+  function bindControls() {
+    $('zin').addEventListener('click', function () { stepZoom(+1); });
+    $('zout').addEventListener('click', function () { stepZoom(-1); });
+    $('home').addEventListener('click', function () {
+      var h = state.home;
+      if (!h) return;
+      map.easeTo({ center: [h.lon, h.lat], zoom: h.zoom, pitch: h.pitch, bearing: 0,
+                   duration: 900, easing: easeInOut, essential: true });
+    });
+    $('tilt').addEventListener('click', function () {
+      map.easeTo({ pitch: map.getPitch() > 1 ? 0 : TILT_3D, duration: 600, easing: easeInOut, essential: true });
+    });
+    $('compass').addEventListener('click', function () {
+      map.easeTo({ bearing: 0, duration: 600, easing: easeInOut, essential: true });
+    });
+  }
+
+  function createMap(cam, styleUrl) {
+    storeKey = 'nyc_ems_cam_' + (cam.sid || '');
+    var start = {
+      lng: cam.lon, lat: cam.lat,
+      zoom: cam.zoom != null ? cam.zoom : 11.2,
+      pitch: cam.pitch != null ? cam.pitch : 0,
+      bearing: 0
+    };
+    try {
+      // If this iframe gets remounted, resume exactly where the user left the camera.
+      var saved = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
+      if (saved && saved.n === cam.nonce && saved.v) start = saved.v;
+    } catch (e) { /* ignore */ }
+
+    map = new maplibregl.Map({
+      container: 'map',
+      style: styleUrl,
+      center: [start.lng, start.lat],
+      zoom: start.zoom,
+      pitch: start.pitch,
+      bearing: start.bearing,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      maxPitch: 60,
+      renderWorldCopies: false,
+      attributionControl: false,
+      antialias: true,
+      fadeDuration: 120,
+      dragRotate: true,
+      pitchWithRotate: true
+    });
+    lastStyle = styleUrl;
+    lastNonce = cam.nonce;
+
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    // Google-Maps-like wheel feel: ~0.45 zoom levels per mouse-wheel notch, eased and inertial.
+    map.scrollZoom.setWheelZoomRate(1 / 240);
+    map.scrollZoom.setZoomRate(1 / 90);
+
+    overlay = new deck.MapboxOverlay({
+      interleaved: false,
+      layers: [],
+      pickingRadius: 6,
+      getTooltip: getTooltip,
+      onClick: onClick,
+      onHover: onHover
+    });
+    map.addControl(overlay);
+
+    map.on('pitch', syncHud);
+    map.on('rotate', syncHud);
+    map.on('moveend', function () { zoomTarget = null; persist(); });
+    map.on('error', function (e) {
+      if (window.console) console.warn('map:', e && e.error && e.error.message);
+    });
+    bindControls();
+    syncHud();
+  }
+
+
+  /* ---------- pin this iframe to the whole viewport (independent of Streamlit's layout/CSS) ---------- */
+  function pinToViewport() {
+    try {
+      var f = window.frameElement;
+      if (!f) return;
+      var doc = f.ownerDocument, view = doc.defaultView;
+      var important = function (el, prop, val) { el.style.setProperty(prop, val, 'important'); };
+      important(f, 'position', 'fixed');
+      important(f, 'top', '0'); important(f, 'left', '0'); important(f, 'right', 'auto'); important(f, 'bottom', 'auto');
+      important(f, 'width', '100vw'); important(f, 'height', '100vh');
+      important(f, 'max-width', 'none'); important(f, 'max-height', 'none');
+      important(f, 'z-index', '1'); important(f, 'border', '0'); important(f, 'display', 'block');
+      important(f, 'opacity', '1'); important(f, 'pointer-events', 'auto');
+      important(f, 'background', 'transparent');
+
+      // Streamlit dims "stale" elements while it reruns; never let that touch the map.
+      var box = f.closest ? f.closest('[data-testid="stElementContainer"]') : null;
+      if (box) { important(box, 'opacity', '1'); important(box, 'transition', 'none'); }
+
+      // Any ancestor with transform/filter/contain/container-type traps position:fixed inside it
+      // (that is what made the map scroll away with the page). Neutralise those.
+      for (var el = f.parentElement; el && el !== doc.documentElement; el = el.parentElement) {
+        var cs = view.getComputedStyle(el);
+        var traps = (cs.transform && cs.transform !== 'none') ||
+                    (cs.filter && cs.filter !== 'none') ||
+                    (cs.perspective && cs.perspective !== 'none') ||
+                    (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+                    (cs.contain && /layout|paint|strict|content/.test(cs.contain)) ||
+                    (cs.containerType && cs.containerType !== 'normal') ||
+                    (cs.willChange && /transform|filter|perspective|contain/.test(cs.willChange)) ||
+                    (cs.contentVisibility && cs.contentVisibility !== 'visible');
+        if (traps) {
+          important(el, 'transform', 'none'); important(el, 'filter', 'none');
+          important(el, 'perspective', 'none'); important(el, 'backdrop-filter', 'none');
+          important(el, 'contain', 'none'); important(el, 'container-type', 'normal');
+          important(el, 'will-change', 'auto'); important(el, 'content-visibility', 'visible');
+        }
+      }
+    } catch (e) { /* cross-origin or sandboxed: the CSS in the parent app is the fallback */ }
+  }
+
+  /* ---------- Streamlit render ---------- */
+  function apply(a) {
+    pinToViewport();
+    var cam = JSON.parse(a.cam_json);
+    state.theme = JSON.parse(a.theme_json);
+    state.selected = a.selected || null;
+    state.centers = JSON.parse(a.centers_json || '{}');
+    state.home = JSON.parse(a.home_json || 'null');
+
+    if (a.theme_json !== lastThemeJson) { applyTheme(state.theme); lastThemeJson = a.theme_json; }
+
+    if (!map) {
+      createMap(cam, a.style_url);
+    } else if (a.style_url !== lastStyle) {
+      lastStyle = a.style_url;
+      map.setStyle(a.style_url, { diff: true });
+    }
+
+    // Only touch deck.gl when the layer data really changed.
+    if (a.layers_json !== lastLayersJson) {
+      lastLayersJson = a.layers_json;
+      overlay.setProps({ layers: buildLayers(JSON.parse(a.layers_json)) });
+    }
+
+    // Only move the camera when Python explicitly asks (new nonce). Reruns never reset the view.
+    if (cam.nonce !== lastNonce) {
+      lastNonce = cam.nonce;
+      runCamera(cam);
+    }
+  }
+
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (!d || d.type !== 'streamlit:render') return;
+    pending = d.args || {};
+    if (libsReady) {
+      try { apply(pending); } catch (e) { showError('Map error: ' + e.message); if (window.console) console.error(e); }
+    }
+  });
+
+  loadCss(ML_CSS);
+  Promise.all([loadScript(ML_JS), loadScript(DECK_JS)]).then(function () {
+    libsReady = true;
+    if (pending) {
+      try { apply(pending); } catch (e) { showError('Map error: ' + e.message); if (window.console) console.error(e); }
+    }
+  }).catch(function () {
+    showError('Map libraries could not be loaded. Check your internet connection and reload.');
+  });
+
+  pinToViewport();
+  setTimeout(pinToViewport, 250);
+  setTimeout(pinToViewport, 1200);
+  window.addEventListener('resize', pinToViewport);
+  send('streamlit:componentReady', { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>
