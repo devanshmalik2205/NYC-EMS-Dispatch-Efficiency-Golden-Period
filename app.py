@@ -21,13 +21,6 @@ import streamlit as st
 import streamlit.components.v1 as components
 import xgboost as xgb
 
-try:
-    from streamlit_geolocation import streamlit_geolocation
-
-    HAS_GEOLOC = True
-except ImportError:
-    HAS_GEOLOC = False
-
 # ---------------------------------------------------------
 # Page Configuration
 # ---------------------------------------------------------
@@ -196,6 +189,33 @@ MAP_STYLES = {
     "Clean Light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
 }
 
+# Weather choice -> a representative temperature fed to the model (no separate temperature slider).
+WEATHER_TEMPS = {
+    "Clear": 16.0,
+    "Rain": 12.0,
+    "Snow": 0.0,
+    "Freezing precip": -2.0,
+    "Mixed": 6.0,
+}
+
+# System load level -> multiplier on each borough's usual open-incident count.
+LOAD_LEVELS = {"Quiet": 0.55, "Normal": 1.0, "Busy": 1.45, "Peak": 1.9}
+
+# Where each borough's risk is centred (a point inside its outline). Contours are built around it.
+BOROUGH_HOTSPOTS = {
+    "MANHATTAN": (-73.985, 40.758),
+    "BROOKLYN": (-73.945, 40.680),
+    "BRONX": (-73.890, 40.848),
+    "QUEENS": (-73.850, 40.730),
+    "STATEN ISLAND": (-74.130, 40.600),
+}
+
+# Contour colours (outer, elevated, core) by that borough's risk tier.
+RISK_RAMPS = {
+    "low": [(253, 224, 71), (250, 204, 21), (245, 158, 11)],
+    "moderate": [(250, 204, 21), (249, 115, 22), (234, 88, 12)],
+    "high": [(249, 115, 22), (239, 68, 68), (185, 28, 28)],
+}
 BOROUGH_FOCUS_ZOOM = 11.4  # zoom used when a borough is chosen from the sidebar / Recenter
 HOME_PITCH = 28
 
@@ -772,18 +792,6 @@ def load_model_and_meta():
     return model, feature_cols, borough_profiles, insights
 
 
-def nearest_nyc_borough(lat: float, lon: float, profiles: dict) -> str:
-    """Find the nearest NYC borough key to the given GPS coordinates."""
-    best_b = "MANHATTAN"
-    best_dist = float("inf")
-    for b_key, p in profiles.items():
-        d = math.hypot(lat - p["lat"], lon - p["lon"])
-        if d < best_dist:
-            best_dist = d
-            best_b = b_key
-    return best_b
-
-
 def predict_breach_prob(model, feature_cols, row_dict: dict) -> float:
     """Predict Golden Period breach probability via XGBoost or calibrated heuristic."""
     if model is not None and feature_cols:
@@ -825,27 +833,66 @@ def render_legend_bar(colors: list[str], left_lbl: str, right_lbl: str) -> None:
     )
 
 
-def make_organic_contour(
-    center_lon: float,
-    center_lat: float,
-    rx: float,
-    ry: float,
-    rotation_deg: float = 20.0,
-    n_pts: int = 48,
-) -> list[list[float]]:
-    """Create a smooth organic risk contour polygon ring around (center_lon, center_lat)."""
-    rot = math.radians(rotation_deg)
-    cos_r, sin_r = math.cos(rot), math.sin(rot)
-    ring = []
-    for i in range(n_pts + 1):
-        theta = (2.0 * math.pi * i) / n_pts
-        wobble = 1.0 + 0.11 * math.sin(2.0 * theta + 0.6) + 0.06 * math.cos(3.0 * theta)
-        x = rx * wobble * math.cos(theta)
-        y = ry * wobble * math.sin(theta)
-        lon = center_lon + (x * cos_r - y * sin_r)
-        lat = center_lat + (x * sin_r + y * cos_r)
-        ring.append([lon, lat])
-    return ring
+def format_hour(h: int, short: bool = False) -> str:
+    """12-hour clock label, with a plain-English period tag for the dropdown."""
+    clock = f"{h % 12 or 12}:00 {'AM' if h < 12 else 'PM'}"
+    if short:
+        return clock
+    if h < 6:
+        tag = "Overnight"
+    elif h < 11:
+        tag = "Morning"
+    elif h < 18:
+        tag = "Peak demand"
+    elif h < 22:
+        tag = "Evening"
+    else:
+        tag = "Late night"
+    return f"{clock} · {tag}"
+
+
+def risk_tier(prob: float) -> tuple[str, str, str, str]:
+    """(label, pill css class, hero css class, ramp key) for a breach probability."""
+    if prob >= 0.55:
+        return "High Breach Risk", "pill-red", "risk-high", "high"
+    if prob >= 0.38:
+        return "Moderate Breach Risk", "pill-amber", "risk-mod", "moderate"
+    return "Lower Breach Risk", "pill-green", "", "low"
+
+
+def _smooth_ring(ring: list[list[float]], iterations: int = 2) -> list[list[float]]:
+    """Chaikin corner-cutting: turns a coarse polygon outline into a smooth organic one."""
+    pts = [list(p) for p in (ring[:-1] if ring[0] == ring[-1] else ring)]
+    for _ in range(iterations):
+        out = []
+        for i, a in enumerate(pts):
+            b = pts[(i + 1) % len(pts)]
+            out.append([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]])
+            out.append([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]])
+        pts = out
+    return pts + [pts[0]]
+
+
+def make_region_contours(
+    polygon: list[list[float]], hotspot: tuple[float, float], prob: float
+) -> list[tuple[str, list[list[float]]]]:
+    """Nested risk contours that follow one borough's real outline.
+
+    The borough outline is smoothed, then shrunk toward the borough's hotspot. Higher predicted
+    risk -> the contours spread over more of the borough. Returns [(zone name, ring)] outer -> core.
+    """
+    h_lon, h_lat = hotspot
+    outer = 0.50 + 0.45 * min(max(prob, 0.0), 1.0)
+    base = _smooth_ring(polygon, 2)
+    zones = []
+    for name, f in (
+        ("Outer Risk Zone", outer),
+        ("Elevated Risk Zone", outer * 0.62),
+        ("Core Breach Hotspot", outer * 0.30),
+    ):
+        ring = [[h_lon + f * (x - h_lon), h_lat + f * (y - h_lat)] for x, y in base]
+        zones.append((name, ring))
+    return zones
 
 
 def _json_default(o):
@@ -908,7 +955,6 @@ model, feature_cols, borough_profiles, insights = load_model_and_meta()
 
 DEFAULTS = {
     "ui_theme": "🌙 Dark",
-    "show_layers_panel": True,
     "cam": {
         "lat": DEFAULT_BOROUGHS["MANHATTAN"]["lat"],
         "lon": DEFAULT_BOROUGHS["MANHATTAN"]["lon"],
@@ -924,14 +970,8 @@ DEFAULTS = {
     "last_map_click_ts": None,
     "chk_metro": True,
     "chk_breach": True,
-    "sl_breach": 0.65,
-    "chk_load": True,
-    "sl_load": 0.45,
     "chk_equity": False,
-    "sl_equity": 0.50,
     "chk_pins": True,
-    "map_basemap": "Dark Tactical",
-    "open_inc_slider": int(borough_profiles["MANHATTAN"].get("open_inc_borough", 72)),
 }
 for k, v in DEFAULTS.items():
     if k not in st.session_state:
@@ -939,7 +979,6 @@ for k, v in DEFAULTS.items():
 
 if st.session_state["selected_borough"] != st.session_state["last_synced_borough"]:
     new_b = st.session_state["selected_borough"]
-    st.session_state["open_inc_slider"] = int(borough_profiles[new_b].get("open_inc_borough", 60))
     st.session_state["last_synced_borough"] = new_b
     if st.session_state["skip_camera_once"]:
         # Selection came from a map click: the browser already glided there, don't move it twice.
@@ -948,34 +987,6 @@ if st.session_state["selected_borough"] != st.session_state["last_synced_borough
         request_camera(
             borough_profiles[new_b]["lat"], borough_profiles[new_b]["lon"], zoom=BOROUGH_FOCUS_ZOOM
         )
-
-
-# ---------------------------------------------------------
-# UI Callbacks (Theme, Panel Toggle, Layer Reset)
-# ---------------------------------------------------------
-def on_theme_change():
-    if "Dark" in st.session_state["ui_theme"]:
-        st.session_state["map_basemap"] = "Dark Tactical"
-    else:
-        st.session_state["map_basemap"] = "Clean Light"
-
-
-def toggle_layers_panel():
-    st.session_state["show_layers_panel"] = not st.session_state["show_layers_panel"]
-
-
-def reset_map_layers():
-    st.session_state["chk_metro"] = True
-    st.session_state["chk_breach"] = True
-    st.session_state["sl_breach"] = 0.65
-    st.session_state["chk_load"] = True
-    st.session_state["sl_load"] = 0.45
-    st.session_state["chk_equity"] = False
-    st.session_state["sl_equity"] = 0.50
-    st.session_state["chk_pins"] = True
-    st.session_state["map_basemap"] = (
-        "Dark Tactical" if "Dark" in st.session_state["ui_theme"] else "Clean Light"
-    )
 
 
 # ---------------------------------------------------------
@@ -1538,135 +1549,86 @@ st.sidebar.radio(
     ["🌙 Dark", "☀️ Light"],
     horizontal=True,
     key="ui_theme",
-    on_change=on_theme_change,
     label_visibility="collapsed",
 )
 
-st.sidebar.markdown('<span class="step-badge">Step 1 · Location</span>', unsafe_allow_html=True)
-location_mode = st.sidebar.radio(
-    "Choose how to set location",
-    ["Select a Borough", "Auto-Detect Location"],
-    label_visibility="collapsed",
-)
-
-detected_msg = None
 selected_borough = st.session_state["selected_borough"]
-user_coords = None
-
-if location_mode == "Auto-Detect Location":
-    if HAS_GEOLOC:
-        loc = streamlit_geolocation()
-        if loc and loc.get("latitude") is not None and loc.get("longitude") is not None:
-            lat = float(loc["latitude"])
-            lon = float(loc["longitude"])
-            user_coords = (lat, lon)
-            selected_borough = nearest_nyc_borough(lat, lon, borough_profiles)
-            if st.session_state["selected_borough"] != selected_borough:
-                st.session_state["selected_borough"] = selected_borough
-                st.session_state["last_synced_borough"] = selected_borough
-                st.session_state["open_inc_slider"] = int(
-                    borough_profiles[selected_borough].get("open_inc_borough", 60)
-                )
-                request_camera(lat, lon, zoom=12.0)
-            detected_msg = (
-                f"Detected ({lat:.4f}, {lon:.4f}) → "
-                f"**{borough_profiles[selected_borough]['label']}**"
-            )
-        else:
-            st.sidebar.caption("Tap the location button above and allow location permission.")
-    else:
-        st.sidebar.caption("Location button unavailable; pick a borough or click the map.")
-
 borough_keys = list(DEFAULT_BOROUGHS.keys())
 borough_labels = [borough_profiles[k]["label"] for k in borough_keys]
 default_idx = borough_keys.index(selected_borough) if selected_borough in borough_keys else 0
 
 chosen_label = st.sidebar.selectbox(
-    "Borough (or click any metro area on map)",
+    "Borough",
     borough_labels,
     index=default_idx,
+    help="You can also click any borough on the map.",
 )
 chosen_key = borough_keys[borough_labels.index(chosen_label)]
 if chosen_key != st.session_state["selected_borough"]:
     st.session_state["selected_borough"] = chosen_key
-    st.session_state["open_inc_slider"] = int(borough_profiles[chosen_key].get("open_inc_borough", 60))
     st.session_state["last_synced_borough"] = chosen_key
     request_camera(
         borough_profiles[chosen_key]["lat"], borough_profiles[chosen_key]["lon"], zoom=BOROUGH_FOCUS_ZOOM
     )
     selected_borough = chosen_key
 
-if detected_msg:
-    st.sidebar.success(detected_msg)
-
 st.sidebar.divider()
-st.sidebar.markdown('<span class="step-badge">Step 2 · Call & Urgency</span>', unsafe_allow_html=True)
 call_choice = st.sidebar.selectbox("Call Type", list(CALL_TYPE_MAP.keys()))
-call_code, default_sev = CALL_TYPE_MAP[call_choice]
-sev_initial = st.sidebar.slider("Severity (1 = Most Urgent, 8 = Least)", 1, 8, default_sev)
+call_code, sev_initial = CALL_TYPE_MAP[call_choice]
+tier_name, target_mins = get_dynamic_target_min(sev_initial)
+st.sidebar.caption(f"Severity {sev_initial} · {tier_name} · {target_mins} min target")
 
 st.sidebar.divider()
-st.sidebar.markdown('<span class="step-badge">Step 3 · Time & Weather</span>', unsafe_allow_html=True)
-hour_of_day = st.sidebar.slider("Hour of Day", 0, 23, 17)
-is_weekend = st.sidebar.toggle("Weekend", value=False)
-weather_cond = st.sidebar.selectbox(
-    "Weather Condition",
-    ["Clear", "Rain", "Snow", "Freezing precip", "Mixed"],
+hour_of_day = st.sidebar.selectbox(
+    "Time of Day",
+    list(range(24)),
+    index=17,
+    format_func=format_hour,
 )
+is_weekend = st.sidebar.radio("Day", ["Weekday", "Weekend"], horizontal=True) == "Weekend"
+weather_cond = st.sidebar.selectbox("Weather", list(WEATHER_TEMPS.keys()))
 wx_adverse = 0 if weather_cond == "Clear" else 1
-temperature_c = st.sidebar.slider(
-    "Temperature (°C)",
-    -12.0,
-    38.0,
-    4.0 if weather_cond in ["Snow", "Freezing precip"] else 16.0,
-    step=0.5,
-)
-
-prof = borough_profiles[selected_borough]
-
-st.sidebar.divider()
-st.sidebar.markdown('<span class="step-badge">Step 4 · System Load</span>', unsafe_allow_html=True)
-open_inc_borough = st.sidebar.slider(
-    "Active Open Incidents in Borough",
-    5,
-    180,
-    key="open_inc_slider",
+load_level = st.sidebar.select_slider(
+    "System Load",
+    options=list(LOAD_LEVELS.keys()),
+    value="Normal",
+    help="How busy dispatch is, relative to each borough's usual number of open incidents.",
 )
 
 # ---------------------------------------------------------
 # Compute Live Prediction
 # ---------------------------------------------------------
-tier_name, target_mins = get_dynamic_target_min(sev_initial)
-row_input = {
-    "open_inc_borough": open_inc_borough,
-    "load_borough_hour": max(1, int(round(open_inc_borough * 0.8))),
-    "load_city_hour": int(prof.get("load_city_hour", 215)),
-    "sev_initial": sev_initial,
-    "hour_of_day": hour_of_day,
-    "day_of_week": 5 if is_weekend else 2,
-    "is_weekend": int(is_weekend),
-    "temperature_c": temperature_c,
-    "wx_adverse": wx_adverse,
-    "acs_pop_density_per_sqmi": prof.get("acs_pop_density_per_sqmi", 35000),
-    "acs_pct_no_vehicle": prof.get("acs_pct_no_vehicle", 50.0),
-    "is_q1_income": prof.get("is_q1_income", 0),
+def build_row(b_key: str) -> dict:
+    """Model input for one borough under the sidebar's call / time / weather / load settings."""
+    p = borough_profiles[b_key]
+    baseline = float(p.get("open_inc_borough", 60))
+    open_inc = int(min(180, max(5, round(baseline * LOAD_LEVELS[load_level]))))
+    return {
+        "open_inc_borough": open_inc,
+        "load_borough_hour": max(1, int(round(open_inc * 0.8))),
+        "load_city_hour": int(p.get("load_city_hour", 215)),
+        "sev_initial": sev_initial,
+        "hour_of_day": hour_of_day,
+        "day_of_week": 5 if is_weekend else 2,
+        "is_weekend": int(is_weekend),
+        "temperature_c": WEATHER_TEMPS[weather_cond],
+        "wx_adverse": wx_adverse,
+        "acs_pop_density_per_sqmi": p.get("acs_pop_density_per_sqmi", 35000),
+        "acs_pct_no_vehicle": p.get("acs_pct_no_vehicle", 50.0),
+        "is_q1_income": p.get("is_q1_income", 0),
+    }
+
+
+# Each borough is scored with ITS OWN profile, so risk (and therefore the map) differs by borough.
+borough_rows = {k: build_row(k) for k in borough_profiles}
+borough_probs = {
+    k: predict_breach_prob(model, feature_cols, row) for k, row in borough_rows.items()
 }
 
-breach_prob = predict_breach_prob(model, feature_cols, row_input)
-if breach_prob >= 0.55:
-    risk_label = "High Breach Risk"
-    pill_class = "pill-red"
-    hero_risk_class = "risk-high"
-elif breach_prob >= 0.38:
-    risk_label = "Moderate Breach Risk"
-    pill_class = "pill-amber"
-    hero_risk_class = "risk-mod"
-else:
-    risk_label = "Lower Breach Risk"
-    pill_class = "pill-green"
-    hero_risk_class = ""
-
-model_mode_label = "XGBoost Model Active" if model is not None else "Calibrated Heuristic Mode"
+prof = borough_profiles[selected_borough]
+open_inc_borough = borough_rows[selected_borough]["open_inc_borough"]
+breach_prob = borough_probs[selected_borough]
+risk_label, pill_class, hero_risk_class, _ = risk_tier(breach_prob)
 
 # ---------------------------------------------------------
 # Top Floating Workspace Bar
@@ -1678,17 +1640,14 @@ st.markdown(
             <div class="brand-icon">🚑</div>
             <div>
                 <h1 class="top-header-title">NYC EMS Dispatch Efficiency &amp; Golden Period</h1>
-                <p class="top-header-sub">
-                    Scroll or pinch to zoom, drag to pan, double-click to zoom in, and click any NYC borough on the map.
-                </p>
+                <p class="top-header-sub">Click a borough on the map, or pick one from the sidebar.</p>
             </div>
         </div>
         <div class="top-header-pills">
             <span class="pill pill-slate">📍 {prof['label']}</span>
-            <span class="pill pill-slate">🕒 {hour_of_day:02d}:00 · {'Weekend' if is_weekend else 'Weekday'}</span>
-            <span class="pill pill-slate">🌤 {weather_cond} ({temperature_c:.1f}°C)</span>
+            <span class="pill pill-slate">🕒 {format_hour(hour_of_day, short=True)} · {'Weekend' if is_weekend else 'Weekday'}</span>
+            <span class="pill pill-slate">🌤 {weather_cond}</span>
             <span class="pill {pill_class}">● {risk_label}</span>
-            <span class="pill pill-green">✓ {model_mode_label}</span>
         </div>
     </div>
     """,
@@ -1698,99 +1657,25 @@ st.markdown(
 # ---------------------------------------------------------
 # Floating Overlay Grid: Collapsible Left Panel | Open Map | Right KPIs + Zoom
 # ---------------------------------------------------------
-panel_open = st.session_state["show_layers_panel"]
-col_widths = [0.92, 1.85, 0.98] if panel_open else [0.34, 2.43, 0.98]
-col_layers, col_open_map, col_kpis = st.columns(col_widths, gap="medium")
+col_layers, col_open_map, col_kpis = st.columns([0.92, 1.85, 0.98], gap="medium")
 
 with col_layers:
-    toggle_label = "✕ Close Panel" if panel_open else "🗺️ Layers"
-    st.button(
-        toggle_label,
-        key="btn_toggle_layers_panel",
-        type="secondary",
-        use_container_width=True,
-        on_click=toggle_layers_panel,
-        help="Open or close the left Map Layers panel",
-    )
-
-    if panel_open:
-        with st.expander("🗺️ Map Layers", expanded=True):
-            st.markdown(
-                '<div class="saas-card-sub">Configure clickable metro zones, risk contours, and basemap.</div>',
-                unsafe_allow_html=True,
-            )
-
-            st.checkbox("Clickable NYC Metro Borough Zones", key="chk_metro")
-
-            st.checkbox("Golden Period Breach Contours", key="chk_breach")
-            render_legend_bar(
-                ["#FEF08A", "#FACC15", "#FB923C", "#EA580C", "#DC2626"],
-                "Low Risk",
-                "Severe Risk",
-            )
-            st.slider(
-                "Opacity (Breach Contours)",
-                0.1,
-                1.0,
-                step=0.05,
-                label_visibility="collapsed",
-                key="sl_breach",
-            )
-
-            st.checkbox("Borough System Load Intensity", key="chk_load")
-            render_legend_bar(
-                ["#DBEAFE", "#93C5FD", "#3B82F6", "#1D4ED8", "#0F172A"],
-                "Light Load",
-                "Peak Load",
-            )
-            st.slider(
-                "Opacity (System Load)",
-                0.1,
-                1.0,
-                step=0.05,
-                label_visibility="collapsed",
-                key="sl_load",
-            )
-
-            st.checkbox("Neighbourhood Income Equity Gap", key="chk_equity")
-            render_legend_bar(
-                ["#22C55E", "#A3E635", "#FACC15", "#EC4899", "#9D174D"],
-                "Lower Gap",
-                "Q1 High Gap",
-            )
-            st.slider(
-                "Opacity (Equity Gap)",
-                0.1,
-                1.0,
-                step=0.05,
-                label_visibility="collapsed",
-                key="sl_equity",
-            )
-
-            st.checkbox("Borough Dispatch Markers & GPS Pin", key="chk_pins")
-            st.selectbox("Basemap Style", list(MAP_STYLES.keys()), key="map_basemap")
-
-            b_reset, b_apply = st.columns(2)
-            with b_reset:
-                st.button(
-                    "Reset",
-                    type="secondary",
-                    use_container_width=True,
-                    on_click=reset_map_layers,
-                )
-            with b_apply:
-                if st.button("Apply", type="primary", use_container_width=True):
-                    st.toast(f"Viewing {prof['label']} · {st.session_state['map_basemap']}", icon="🗺️")
+    with st.expander("🗺️ Map layers", expanded=False):
+        st.checkbox("Borough zones", key="chk_metro")
+        st.checkbox("Risk contours", key="chk_breach")
+        render_legend_bar(
+            ["#FEF08A", "#FACC15", "#FB923C", "#EA580C", "#DC2626"],
+            "Lower risk",
+            "Higher risk",
+        )
+        st.checkbox("Income equity gap", key="chk_equity")
+        st.checkbox("Borough markers", key="chk_pins")
 
 layer_metro = st.session_state["chk_metro"]
 layer_breach = st.session_state["chk_breach"]
-op_breach = float(st.session_state["sl_breach"])
-layer_load = st.session_state["chk_load"]
-op_load = float(st.session_state["sl_load"])
 layer_equity = st.session_state["chk_equity"]
-op_equity = float(st.session_state["sl_equity"])
 layer_pins = st.session_state["chk_pins"]
-basemap_choice = st.session_state["map_basemap"]
+basemap_choice = "Dark Tactical" if is_dark else "Clean Light"
 
 with col_open_map:
     st.markdown('<div style="height:52vh; pointer-events:none;"></div>', unsafe_allow_html=True)
@@ -1801,11 +1686,11 @@ with col_kpis:
         <div class="emerald-hero-card {hero_risk_class}">
             <div class="emerald-hero-label">
                 <span class="live-dot"></span>
-                Live Golden Period Breach Risk · {prof['label']}
+                Golden Period Breach Risk · {prof['label']}
             </div>
             <div class="emerald-hero-value">{breach_prob:.1%}</div>
             <div class="emerald-hero-foot">
-                {risk_label} for <b>{call_code}</b> (Sev {sev_initial}) under {open_inc_borough} active incidents.
+                {risk_label} for <b>{call_code}</b> (Sev {sev_initial}) · {load_level} load, ~{open_inc_borough} open incidents.
             </div>
         </div>
         """,
@@ -1838,28 +1723,6 @@ with col_kpis:
         unsafe_allow_html=True,
     )
 
-    load_pill = (
-        "pill-red" if open_inc_borough >= 85 else ("pill-amber" if open_inc_borough >= 55 else "pill-green")
-    )
-    load_status = "High Load" if open_inc_borough >= 85 else ("Elevated" if open_inc_borough >= 55 else "Normal")
-
-    st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-top">
-                <span class="kpi-label">Active System Load</span>
-                <span class="pill {load_pill}">{load_status}</span>
-            </div>
-            <div class="kpi-value">{open_inc_borough}</div>
-            <div class="kpi-sub">Open incidents · Citywide ~{int(prof.get('load_city_hour', 215))}/hr</div>
-            <div class="kpi-note">
-                <b style="color:var(--text-primary);">Plain-English Note:</b> Active load ({open_inc_borough}) drives delay risk more strongly than {weather_cond.lower()} weather ({temperature_c:.1f}°C).
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
 # ---------------------------------------------------------
 # Full-Screen Interactive Map (browser-side camera = Google-Maps-style zoom & pan)
 # ---------------------------------------------------------
@@ -1870,7 +1733,7 @@ if layer_metro:
     for b_key, poly in BOROUGH_POLYGONS.items():
         b_info = borough_profiles[b_key]
         is_sel = b_key == selected_borough
-        r_val = breach_prob if is_sel else float(b_info.get("breach_rate_clinical", 0.42))
+        r_val = borough_probs[b_key]
         metro_rows.append(
             {
                 "borough_key": b_key,
@@ -1879,14 +1742,14 @@ if layer_metro:
                 "detail": "Selected borough" if is_sel else "Click to select this borough",
                 "polygon": poly,
                 "fill_color": (
-                    [34, 197, 94, 58]
+                    [34, 197, 94, 40]
                     if is_sel
-                    else ([148, 163, 184, 28] if is_dark else [51, 65, 85, 24])
+                    else ([148, 163, 184, 20] if is_dark else [51, 65, 85, 16])
                 ),
                 "line_color": (
                     [34, 197, 94, 230]
                     if is_sel
-                    else ([148, 163, 184, 130] if is_dark else [71, 85, 105, 130])
+                    else ([148, 163, 184, 110] if is_dark else [71, 85, 105, 110])
                 ),
             }
         )
@@ -1897,38 +1760,39 @@ if layer_metro:
             "data": metro_rows,
             "pickable": True,
             "autoHighlight": True,
-            "highlightColor": [34, 197, 94, 90],
+            "highlightColor": [34, 197, 94, 70],
             "opts": {"stroked": True, "filled": True, "getLineWidth": 120, "lineWidthMinPixels": 2},
         }
     )
 
 if layer_breach:
+    # Every borough gets its OWN contour: it follows that borough's real outline, is centred on
+    # that borough's hotspot, is sized by that borough's predicted risk, and is coloured by its
+    # risk tier. The selected borough is drawn at full strength, the others slightly softer.
     contour_rows = []
-    scale = 0.85 + 0.65 * breach_prob
-    c_lon = user_coords[1] if user_coords else prof["lon"]
-    c_lat = user_coords[0] if user_coords else prof["lat"]
-
-    alpha_outer = int(255 * op_breach * 0.48)
-    alpha_mid = int(255 * op_breach * 0.64)
-    alpha_core = int(255 * op_breach * 0.82)
-
-    contour_specs = [
-        ("Outer Risk Zone", 0.048 * scale, 0.028 * scale, [250, 204, 21, alpha_outer], [250, 204, 21, 220]),
-        ("Elevated Risk Zone", 0.032 * scale, 0.018 * scale, [249, 115, 22, alpha_mid], [249, 115, 22, 235]),
-        ("Core Breach Hotspot", 0.016 * scale, 0.009 * scale, [220, 38, 38, alpha_core], [239, 68, 68, 250]),
-    ]
-    for zone_name, rx, ry, fill_col, line_col in contour_specs:
-        contour_rows.append(
-            {
-                "borough_key": selected_borough,
-                "name": f"{prof['label']} · {zone_name}",
-                "metric": f"{breach_prob:.1%} predicted breach risk",
-                "detail": f"{open_inc_borough} open incidents · {target_mins}m window",
-                "polygon": make_organic_contour(c_lon, c_lat, rx, ry, rotation_deg=24.0),
-                "fill_color": fill_col,
-                "line_color": line_col,
-            }
-        )
+    zone_alpha = (80, 120, 175)  # outer, elevated, core
+    for b_key, poly in BOROUGH_POLYGONS.items():
+        b_info = borough_profiles[b_key]
+        p_val = borough_probs[b_key]
+        is_sel = b_key == selected_borough
+        tier_lbl, _, _, ramp_key = risk_tier(p_val)
+        ramp = RISK_RAMPS[ramp_key]
+        strength = 1.0 if is_sel else 0.62
+        b_open = borough_rows[b_key]["open_inc_borough"]
+        for (zone_name, ring), rgb, a in zip(
+            make_region_contours(poly, BOROUGH_HOTSPOTS[b_key], p_val), ramp, zone_alpha
+        ):
+            contour_rows.append(
+                {
+                    "borough_key": b_key,
+                    "name": f"{b_info['label']} · {zone_name}",
+                    "metric": f"{p_val:.1%} predicted breach risk ({tier_lbl})",
+                    "detail": f"~{b_open} open incidents · {target_mins}m window",
+                    "polygon": ring,
+                    "fill_color": [*rgb, int(a * strength)],
+                    "line_color": [*rgb, int(235 * strength)],
+                }
+            )
 
     map_layers.append(
         {
@@ -1936,47 +1800,12 @@ if layer_breach:
             "id": "risk_contours",
             "data": contour_rows,
             "pickable": True,
-            "opts": {"stroked": True, "filled": True, "getLineWidth": 80, "lineWidthMinPixels": 1.5},
-        }
-    )
-
-if layer_load:
-    load_rows = []
-    alpha_l = int(255 * op_load * 0.62)
-    for b_key, b_info in borough_profiles.items():
-        inc_val = open_inc_borough if b_key == selected_borough else int(b_info.get("open_inc_borough", 50))
-        intensity = min(1.0, inc_val / 120.0)
-        load_rows.append(
-            {
-                "borough_key": b_key,
-                "name": f"{b_info['label']} · System Load",
-                "metric": f"{inc_val} active incidents",
-                "detail": f"Hourly load: {b_info.get('load_borough_hour', 45)}/hr · Click to select",
-                "lon": b_info["lon"],
-                "lat": b_info["lat"],
-                "radius": 1800 + int(inc_val * 22),
-                "color": [
-                    int(59 * (1 - intensity) + 15 * intensity),
-                    int(130 * (1 - intensity) + 45 * intensity),
-                    int(246 * (1 - intensity) + 180 * intensity),
-                    alpha_l,
-                ],
-            }
-        )
-    map_layers.append(
-        {
-            "kind": "scatter",
-            "id": "load_intensity",
-            "data": load_rows,
-            "pickable": True,
-            "autoHighlight": True,
-            "opts": {},
+            "opts": {"stroked": True, "filled": True, "getLineWidth": 70, "lineWidthMinPixels": 1.5},
         }
     )
 
 if layer_equity:
     eq_rows = []
-    alpha_e = int(255 * op_equity * 0.68)
     for b_key, b_info in borough_profiles.items():
         is_q1 = int(b_info.get("is_q1_income", 0))
         eq_rows.append(
@@ -1988,7 +1817,7 @@ if layer_equity:
                 "lon": b_info["lon"],
                 "lat": b_info["lat"],
                 "radius": 3200 if is_q1 else 2100,
-                "color": [236, 72, 153, alpha_e] if is_q1 else [34, 197, 94, alpha_e],
+                "color": [236, 72, 153, 150] if is_q1 else [34, 197, 94, 150],
             }
         )
     map_layers.append(
@@ -2010,32 +1839,17 @@ if layer_pins:
     pin_rows = []
     for b_key, b_info in borough_profiles.items():
         is_sel = b_key == selected_borough
-        r_val = breach_prob if is_sel else float(b_info.get("breach_rate_clinical", 0.42))
         pin_rows.append(
             {
                 "borough_key": b_key,
                 "name": b_info["label"],
-                "metric": f"Breach Risk: {r_val:.1%}",
+                "metric": f"Breach Risk: {borough_probs[b_key]:.1%}",
                 "detail": f"Typical Wait: {b_info.get('median_response_min', 9.3):.1f} min · Click to focus",
                 "lon": b_info["lon"],
                 "lat": b_info["lat"],
                 "radius": 950 if is_sel else 680,
                 "color": [22, 163, 74, 245] if is_sel else [255, 255, 255, 235],
                 "line_color": [255, 255, 255, 255] if is_sel else [15, 23, 42, 220],
-            }
-        )
-    if user_coords:
-        pin_rows.append(
-            {
-                "borough_key": selected_borough,
-                "name": "Detected GPS Location",
-                "metric": f"Nearest: {prof['label']}",
-                "detail": f"({user_coords[0]:.4f}, {user_coords[1]:.4f})",
-                "lon": user_coords[1],
-                "lat": user_coords[0],
-                "radius": 1100,
-                "color": [245, 158, 11, 250],
-                "line_color": [255, 255, 255, 255],
             }
         )
     map_layers.append(
